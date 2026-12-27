@@ -1,5 +1,8 @@
 name: ci
 
+# The checks run on pull requests only: main takes changes through a PR with a green `ci`, so
+# running them again after the merge repeats it. A push to main runs `ci`, which passes on the
+# skipped jobs, then `publish`.
 on:
   pull_request:
   push:
@@ -17,6 +20,7 @@ jobs:
   # Builds the image without pushing, checks it doesn't run as root, runs .github/ci/smoke.sh. No js workflow:
   # there is no package.json (spec Decision 5), so the syntax check and tests run inside the image, in smoke.sh.
   image:
+    if: github.event_name == 'pull_request'
     uses: neuroticsasquat-ch/workflows/.github/workflows/image-check.yml@v1
     with:
       name: obsidian-worklog
@@ -31,7 +35,7 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
 
-  # main → latest and sha-<7>, only after ci passed on that commit. Watchtower deploys latest.
+  # main → latest and sha-<7>, only after `ci` passed (the checks ran on the PR). Watchtower deploys latest.
   publish:
     if: ${{ !cancelled() && github.event_name == 'push' && needs.ci.result == 'success' }}
     needs: ci
